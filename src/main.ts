@@ -21,10 +21,12 @@ import {
   type WebContents,
   app,
   clipboard,
+  desktopCapturer,
   dialog,
   ipcMain,
   session,
   shell,
+  systemPreferences,
 } from 'electron';
 import {autoUpdater} from 'electron-updater';
 
@@ -37,8 +39,15 @@ const RETRY_MS = 10_000;
 // programa entretanto solo llegaría al reiniciar.
 const STALE_MS = 2 * 60 * 60 * 1000;
 const UPDATE_CHECK_MS = 4 * 60 * 60 * 1000;
-// Permisos que puede tener el programa; el resto (cámara, micrófono, ubicación…) se deniega.
-const PERMISOS = new Set(['clipboard-sanitized-write', 'notifications', 'fullscreen']);
+// Permisos que puede tener el programa; el resto (ubicación, USB…) se deniega. Cámara,
+// micrófono y pantalla (`media`, `display-capture`) son para las videollamadas del chat.
+const PERMISOS = new Set([
+  'clipboard-sanitized-write',
+  'notifications',
+  'fullscreen',
+  'media',
+  'display-capture',
+]);
 const isMac = process.platform === 'darwin';
 
 const urlArg = process.argv.find((arg) => arg.startsWith('--url='));
@@ -410,11 +419,46 @@ function configureSession() {
   // En Windows elige el diccionario; en Mac manda el corrector del sistema.
   if (!isMac) ses.setSpellCheckerLanguages(['es-ES']);
   ses.setPermissionRequestHandler((_contents, permission, callback, details) => {
-    callback(PERMISOS.has(permission) && isAppOrigin(details.requestingUrl));
+    if (!PERMISOS.has(permission) || !isAppOrigin(details.requestingUrl)) {
+      callback(false);
+      return;
+    }
+    if (permission === 'media' && isMac) {
+      // macOS pregunta una vez por la cámara y otra por el micrófono (Privacidad y seguridad).
+      const tipos = 'mediaTypes' in details ? (details.mediaTypes ?? []) : [];
+      void pedirCamaraYMicro(tipos).then(callback);
+      return;
+    }
+    callback(true);
   });
   ses.setPermissionCheckHandler((_contents, permission, requestingOrigin) => {
     return PERMISOS.has(permission) && isAppOrigin(requestingOrigin);
   });
+  // Compartir pantalla en una videollamada: en Mac, el selector del sistema; en Windows, la
+  // pantalla principal (Electron no trae selector propio).
+  ses.setDisplayMediaRequestHandler(
+    (request, callback) => {
+      // Denegar es `callback(null)`: un objeto vacío lanza un TypeError si se pidió vídeo.
+      if (!isAppOrigin(request.securityOrigin)) {
+        callback(null);
+        return;
+      }
+      desktopCapturer
+        .getSources({types: ['screen']})
+        .then((fuentes) => callback(fuentes[0] ? {video: fuentes[0]} : null))
+        .catch(() => callback(null));
+    },
+    {useSystemPicker: true},
+  );
+}
+
+async function pedirCamaraYMicro(tipos: string[]): Promise<boolean> {
+  const pedir = async (tipo: 'camera' | 'microphone') =>
+    systemPreferences.getMediaAccessStatus(tipo) === 'granted' ||
+    (await systemPreferences.askForMediaAccess(tipo));
+  const camara = tipos.includes('video') ? await pedir('camera') : true;
+  const micro = tipos.includes('audio') ? await pedir('microphone') : true;
+  return camara && micro;
 }
 
 // --- actualizaciones -------------------------------------------------------------------
