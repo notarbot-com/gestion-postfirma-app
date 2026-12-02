@@ -438,14 +438,15 @@ function configureSession() {
   // pantalla principal (Electron no trae selector propio).
   ses.setDisplayMediaRequestHandler(
     (request, callback) => {
+      // Denegar es `callback(null)`: un objeto vacío lanza un TypeError si se pidió vídeo.
       if (!isAppOrigin(request.securityOrigin)) {
-        callback({});
+        callback(null);
         return;
       }
       desktopCapturer
         .getSources({types: ['screen']})
-        .then((fuentes) => callback(fuentes[0] ? {video: fuentes[0]} : {}))
-        .catch(() => callback({}));
+        .then((fuentes) => callback(fuentes[0] ? {video: fuentes[0]} : null))
+        .catch(() => callback(null));
     },
     {useSystemPicker: true},
   );
