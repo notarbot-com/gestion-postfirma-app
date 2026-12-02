@@ -31,7 +31,9 @@
 	<!-- Al adjuntar una escritura o un documento, iOS ofrece también hacer una foto o elegirla de la galería:
 	     sin estas claves la app se cierra al tocar esas opciones. -->
 	<key>NSCameraUsageDescription</key>
-	<string>Para fotografiar una escritura o un documento y adjuntarlo al expediente.</string>
+	<string>Para fotografiar una escritura o un documento y adjuntarlo al expediente, y para las videollamadas del chat.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Para las videollamadas del chat de Postfirma.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Para elegir de tu galería la foto de una escritura o un documento y adjuntarla al expediente.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

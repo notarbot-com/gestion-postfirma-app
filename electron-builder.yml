@@ -31,6 +31,8 @@ mac:
   extendInfo:
     CFBundleDevelopmentRegion: es
     CFBundleLocalizations: [es]
+    NSCameraUsageDescription: Para las videollamadas del chat de Postfirma.
+    NSMicrophoneUsageDescription: Para las videollamadas del chat de Postfirma.
   # Nombre del zip del actualizador (el .dmg lleva el suyo en `dmg`).
   artifactName: GestionPostfirma-mac.${ext}
 dmg:
